@@ -1,37 +1,27 @@
 from flask import Flask, request, jsonify
 import requests
-from config import TELEGRAM_TOKEN, CHAT_ID
 
 app = Flask(__name__)
 
-@app.route('/')
-def home():
-    return "✅ AGAF Bridge is running — waiting for TradingView signals!"
-
 @app.route('/webhook', methods=['POST'])
 def webhook():
-    data = request.json
-    print("⚡ New signal received:")
-    print(data)
+    data = request.get_json()
+    if not data:
+        return jsonify({'error': 'No data received'}), 400
 
-    message = (f"🚨 *New Trading Signal!*
+    symbol = data.get('symbol', 'N/A')
+    price = data.get('price', 'N/A')
+    signal = data.get('signal', 'N/A')
 
-"
-               f"📊 Symbol: {data.get('symbol')}
-"
-               f"💰 Price: {data.get('price')}
-"
-               f"📈 Signal: {data.get('signal')}
-"
-               f"⚙️ Strategy: {data.get('strategy')}")
+    message = f"🚀 **تنبيه نظام AGAF الذكي** 🚀\n\n📈 السهم: {symbol}\n💰 السعر الحالي: {price}\n📡 الإشارة: {signal}"
 
-    send_to_telegram(message)
-    return jsonify({"status": "success", "message": "Signal received"}), 200
+    # إرسال الإشعار إلى ntfy
+    requests.post("https://ntfy.sh/agaf-alerts", data=message.encode('utf-8'))
 
-def send_to_telegram(message):
-    url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
-    payload = {"chat_id": CHAT_ID, "text": message, "parse_mode": "Markdown"}
-    requests.post(url, json=payload)
+    print(f"[AGAF] Alert sent for {symbol} at price {price}")
+    return jsonify({'status': 'ok'}), 200
 
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=8080)
+
+@app.route('/')
+def index():
+    return 'AGAF System is running ✅', 200
